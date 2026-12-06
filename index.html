@@ -171,7 +171,7 @@ header{background:linear-gradient(135deg,#fff 0%,#f5f9ff 70%,#fff 100%);color:#1
     <div class="legend"><span><i class="dot" style="background:#fffdf7;border:1px solid #cdbb8c"></i>Disponible</span><span><i class="dot" style="background:#171717"></i>Tu selección</span><span><i class="dot" style="background:#f7dddd;border:1px solid #e7b5b8"></i>Vendido (incluye apartados)</span></div>
     <div class="searchrow" style="margin:16px 0 8px"><input id="search" inputmode="numeric" maxlength="4" placeholder="Escribe el número que quieres (ej. 0123)" aria-label="Escribe el número que quieres buscar"><button class="btn" id="clear" type="button">Ver todos</button></div>
     <p class="muted" style="margin:0 0 10px">Escribe las cifras para encontrar tu número y luego tócalo para seleccionarlo.</p>
-    <div class="random-picker"><div><label for="random-quantity">Tickets al azar</label><input id="random-quantity" type="number" min="1" max="5000" value="3" inputmode="numeric"></div><button class="btn gold" id="random-pick" type="button" disabled>🎲 Elegir al azar</button><p class="muted">Elegiremos únicamente números disponibles. Esta acción reemplaza tu selección actual; podrás revisarla antes de continuar al pago.</p></div>
+    <div class="random-picker"><div><label for="random-quantity">Tickets al azar</label><input id="random-quantity" type="number" min="1" max="10000" value="3" inputmode="numeric"></div><button class="btn gold" id="random-pick" type="button" disabled>🎲 Elegir al azar</button><p class="muted">Elegiremos únicamente números disponibles. Esta acción reemplaza tu selección actual; podrás revisarla antes de continuar al pago.</p></div>
     <div id="grid" class="grid" aria-label="Selección de números"></div><p class="muted" id="range"></p>
     <div class="summary"><div><b id="count">0 números seleccionados</b><div class="selected-list" id="chosen">Aún no has seleccionado números.</div></div><div><div class="muted">Total estimado</div><div class="total" id="total">$0</div></div></div>
     <p class="muted">La promoción se aplica por cada grupo completo de 3 números: $95.000. Los números restantes cuestan $60.000 cada uno.</p>
@@ -286,7 +286,7 @@ const money=n=>n.toLocaleString('es-CO',{style:'currency',currency:'COP',maximum
 function total(){const n=selected.size;return Math.floor(n/3)*95000+(n%3)*60000}
 function updateSummary(){document.querySelector('#count').textContent=`${selected.size} número${selected.size===1?'':'s'} seleccionado${selected.size===1?'':'s'}`;document.querySelector('#chosen').textContent=selected.size?[...selected].sort((a,b)=>a-b).map(n=>String(n).padStart(4,'0')).join(' · '):'Aún no has seleccionado números.';document.querySelector('#total').textContent=money(total());document.querySelector('#request').disabled=selected.size===0}
 function paintNumber(n){const b=grid.querySelector(`button[data-number="${n}"]`);if(!b)return;const status=unavailable.get(n);b.classList.remove('pending','reserved','sold','selected');b.disabled=!!status;b.title=status==='test'?'Vendido (simulación de prueba)':status?'Vendido (incluye número apartado)':'';if(status){b.classList.add('sold');b.setAttribute('aria-pressed','false')}else if(selected.has(n)){b.classList.add('selected');b.setAttribute('aria-pressed','true')}else{b.setAttribute('aria-pressed','false')}}
-function buildGrid(){const frag=document.createDocumentFragment();for(let n=0;n<5000;n++){const b=document.createElement('button');b.type='button';b.className='num';b.dataset.number=String(n);b.textContent=String(n).padStart(4,'0');b.setAttribute('aria-pressed','false');frag.appendChild(b)}grid.replaceChildren(frag);document.querySelector('#range').textContent='5.000 números: la disponibilidad se actualiza desde la base de datos. Los números apartados y comprados se muestran públicamente como VENDIDOS. Solo el administrador puede liberarlos desde Supabase.'}
+function buildGrid(){const frag=document.createDocumentFragment();for(let n=1;n<=10000;n++){const b=document.createElement('button');b.type='button';b.className='num';b.dataset.number=String(n);b.textContent=String(n).padStart(4,'0');b.setAttribute('aria-pressed','false');frag.appendChild(b)}grid.replaceChildren(frag);document.querySelector('#range').textContent='10.000 números (0001–10000): la disponibilidad se actualiza desde la base de datos. Los números apartados y comprados se muestran públicamente como VENDIDOS. Solo el administrador puede liberarlos desde Supabase.'}
 async function loadAvailability(){
   // Supabase pagina los resultados; cargar todos los registros evita tratar
   // como libres números existentes que quedaron fuera del primer bloque.
@@ -313,10 +313,14 @@ async function loadAvailability(){
     const status=String(row.status||'').trim().toLowerCase();
     // Corrección solicitada: mostrar el 0558 como disponible en el índice.
     // Esto solo afecta la visualización; el estado real de Supabase no cambia.
-    if(n!==558&&Number.isInteger(n)&&n>=0&&n<5000&&['pending','reserved','temporarily_reserved','temporarily-reserved','temporarily reserved','sold','purchased','paid'].includes(status)){
+    if(n!==558&&Number.isInteger(n)&&n>=1&&n<=10000&&['pending','reserved','temporarily_reserved','temporarily-reserved','temporarily reserved','sold','purchased','paid'].includes(status)){
       unavailable.set(n,status);
     }
   }
+  // Números reportados por el administrador: se muestran como vendidos en esta página.
+  // Este listado visual NO actualiza por sí solo los registros de Supabase.
+  const adminSoldNumbers = new Set([0110,1118,1127,1410,1976,2375,2416,2455,2649,2672,2861,3258,3455,3560,3604,3609,3795,3860,4204,4342,4400,4425,4644,4801,5306,5479,5496,5757,6509,6694,7041,7138,7158,7258,7289,7314,7678,7793,7831,8099,8155,8168,8479,8699,8950,9058,9280,9531,9581,4997,5047,5062,5137,5287,7817,7927,8002,8088,8597,8707,9032,9042,9322,1193,1632,1658,1922,2092,2107,2152,2767,2937,3316,3318,827,851,862,917,944,1033,1047,1067,1133,1187,537,2941,3826,3937,4838,8768,9941,1085,2783,4307,4341,6286,7207,7483,8398,9147,9956,498,2036,2213,2478,3195,3377,3392,4995,253,1246,4828]);
+  for(const n of adminSoldNumbers) if(n>=1&&n<=10000) unavailable.set(n,'sold');
   for(const n of selected){if(unavailable.has(n))selected.delete(n)}
   grid.querySelectorAll('.num').forEach(b=>paintNumber(Number(b.dataset.number)));
   updateSummary();
@@ -326,13 +330,13 @@ async function loadAvailability(){
 }
 
 grid.addEventListener('click',e=>{const b=e.target.closest('button[data-number]');if(!b||b.disabled)return;const n=Number(b.dataset.number);if(selected.has(n))selected.delete(n);else selected.add(n);paintNumber(n);updateSummary()});
-search.addEventListener('input',()=>{const q=search.value.replace(/\D/g,'').slice(0,4);grid.querySelectorAll('.num').forEach(b=>{b.hidden=!!q&&!b.dataset.number.padStart(4,'0').includes(q)})});
+search.addEventListener('input',()=>{const q=search.value.replace(/\D/g,'').slice(0,5);grid.querySelectorAll('.num').forEach(b=>{b.hidden=!!q&&!b.dataset.number.padStart(4,'0').includes(q)})});
 document.querySelector('#clear').onclick=()=>{search.value='';grid.querySelectorAll('.num').forEach(b=>b.hidden=false)};
 document.querySelector('#random-pick').addEventListener('click',()=>{
   if(!availabilityLoaded){alert('Espera a que se cargue la disponibilidad de los números.');return;}
   const input=document.querySelector('#random-quantity');const qty=Number.parseInt(input.value,10);
-  if(!Number.isInteger(qty)||qty<1||qty>5000){alert('Elige una cantidad entre 1 y 5.000 tickets.');return;}
-  const pool=[];for(let n=0;n<5000;n++)if(!unavailable.has(n))pool.push(n);
+  if(!Number.isInteger(qty)||qty<1||qty>10000){alert('Elige una cantidad entre 1 y 10.000 tickets.');return;}
+  const pool=[];for(let n=1;n<=10000;n++)if(!unavailable.has(n))pool.push(n);
   if(pool.length<qty){alert(`Solo quedan ${pool.length.toLocaleString('es-CO')} números disponibles.`);return;}
   // Fisher-Yates parcial con aleatoriedad criptográfica cuando está disponible.
   for(let i=0;i<qty;i++){let j=i;if(window.crypto&&crypto.getRandomValues){const r=new Uint32Array(1);crypto.getRandomValues(r);j=i+(r[0]%(pool.length-i));}else{j=i+Math.floor(Math.random()*(pool.length-i));}[pool[i],pool[j]]=[pool[j],pool[i]];}
