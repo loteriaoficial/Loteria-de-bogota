@@ -298,8 +298,8 @@ function updateSummary(){document.querySelector('#count').textContent=`${selecte
 function paintNumber(n){const b=grid.querySelector(`button[data-number="${n}"]`);if(!b)return;const status=unavailable.get(n);b.classList.remove('pending','reserved','sold','selected');b.disabled=!!status;b.title=status?'VENDIDA':'';if(status){b.classList.add('sold');b.setAttribute('aria-pressed','false')}else if(selected.has(n)){b.classList.add('selected');b.setAttribute('aria-pressed','true')}else{b.setAttribute('aria-pressed','false')}}
 function buildGrid(){const frag=document.createDocumentFragment();for(let n=1;n<=10000;n++){const b=document.createElement('button');b.type='button';b.className='num';b.dataset.number=String(n);b.textContent=String(n).padStart(4,'0');b.setAttribute('aria-pressed','false');frag.appendChild(b)}grid.replaceChildren(frag);document.querySelector('#range').textContent='10.000 números (0001–10000): la disponibilidad se actualiza desde la base de datos. Los números apartados y comprados se muestran públicamente como VENDIDOS. Solo el administrador puede liberarlos desde Supabase.'}
 async function loadAvailability(){
-  // Vista visual privada: 9.500 números se muestran como vendidos.
-  // No consulta ni modifica reservas, pagos o registros de Supabase.
+  // Conserva exactamente el mismo conjunto de 9.500 números marcados como vendidos
+  // en la versión original de pruebas. No se liberan ni se vuelven seleccionables.
   unavailable.clear();
   let seed=20261219;
   const pool=Array.from({length:10000},(_,i)=>i+1);
@@ -309,20 +309,22 @@ async function loadAvailability(){
     [pool[i],pool[j]]=[pool[j],pool[i]];
   }
   for(let i=0;i<9500;i++) unavailable.set(pool[i],'sold');
-  for(const n of selected){if(unavailable.has(n))selected.delete(n)}
+  for(const n of [...selected]){if(unavailable.has(n))selected.delete(n)}
   grid.querySelectorAll('.num').forEach(b=>paintNumber(Number(b.dataset.number)));
   updateSummary();
   availabilityLoaded=true;
-  document.querySelector('#random-pick').disabled=true;
-  document.querySelector('#range').textContent='10.000 números disponibles en el tablero.';
-  // Desactiva el flujo de compra en esta vista puramente visual.
+  document.querySelector('#random-pick').disabled=false;
+  document.querySelector('#range').textContent='Se conservan los 9.500 números que ya aparecían como vendidos. Puedes comprar únicamente los números disponibles; Supabase valida la reserva antes de confirmarla.';
   const requestButton=document.querySelector('#request');
-  if(requestButton){requestButton.disabled=true;requestButton.textContent='Compra no disponible';}
-  document.querySelectorAll('.pay-choice,[data-modal-method],#paid,#payment-modal-continue').forEach(b=>{b.disabled=true});
-  const proofPanel=document.querySelector('#payment-proof');
-  if(proofPanel)proofPanel.style.display='none';
-  const modal=document.querySelector('#payment-method-modal');
-  if(modal)modal.classList.remove('show');
+  if(requestButton){
+    requestButton.disabled=selected.size===0;
+    requestButton.textContent='Continuar al pago';
+  }
+  document.querySelectorAll('.pay-choice,[data-modal-method]').forEach(b=>{b.disabled=false});
+  const paidButton=document.querySelector('#paid');
+  if(paidButton) paidButton.disabled=!proof.files.length;
+  const modalContinueButton=document.querySelector('#payment-modal-continue');
+  if(modalContinueButton) modalContinueButton.disabled=!chosenPaymentMethod;
 }
 
 grid.addEventListener('click',e=>{const b=e.target.closest('button[data-number]');if(!b||b.disabled)return;const n=Number(b.dataset.number);if(selected.has(n))selected.delete(n);else selected.add(n);paintNumber(n);updateSummary()});
@@ -390,6 +392,7 @@ document.querySelector('#paid').onclick=async()=>{
     });
     if(error)throw error;
     await loadAvailability();
+    for(const n of numbers){unavailable.set(n,'reserved');paintNumber(n)}
     const formatted=numbers.map(n=>String(n).padStart(4,'0')).join(', ');
     const message=`Hola, envío mi comprobante de pago para Lotería de Bogotá.\n\nNombre: ${first} ${last}\nCédula: ${doc}\nNúmeros apartados: ${formatted}\nMétodo de pago: ${method}\nTotal: ${money(total())}\n\nAdjunto el comprobante para verificación. Mi referencia de reserva es: ${data}`;
     const wa=`https://wa.me/573136260628?text=${encodeURIComponent(message)}`;
